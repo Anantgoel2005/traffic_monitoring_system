@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/Anantgoel2005/traffic_monitoring_system/actions/workflows/ci.yml/badge.svg)](https://github.com/Anantgoel2005/traffic_monitoring_system/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/Anantgoel2005/traffic_monitoring_system/actions/workflows/codeql.yml/badge.svg)](https://github.com/Anantgoel2005/traffic_monitoring_system/actions/workflows/codeql.yml)
+[![Release](https://img.shields.io/github/v/release/Anantgoel2005/traffic_monitoring_system?display_name=tag&sort=semver)](https://github.com/Anantgoel2005/traffic_monitoring_system/releases/latest)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](backend/requirements.txt)
 [![React 18](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](frontend/package.json)
 
