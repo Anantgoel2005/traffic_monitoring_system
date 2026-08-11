@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
 import {
   Activity, Shield, TrendingUp, Navigation,
   Clock, Settings, Wifi, WifiOff, Car, AlertTriangle,
@@ -13,14 +12,14 @@ import { Line } from 'react-chartjs-2';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler);
 
-const API_BASE = 'http://localhost:8000';
-const WS_URL   = 'ws://localhost:8000/ws/stats';
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000').replace(/\/$/, '');
+const WS_URL = import.meta.env.VITE_WS_URL ?? `${API_BASE.replace(/^http/, 'ws')}/ws/stats`;
 
 const DEFAULT_STATE = {
   stats: {
     vehicle_count: 0, violations: 0, accidents: 0, density: 0,
     vehicle_breakdown: { bike: 0, auto: 0, car: 0, bus: 0, truck: 0 },
-    tracking_enabled: false, profile: 'balanced',
+    tracking_enabled: false, profile: 'balanced', mode: 'unknown',
     line_crossings: { north_to_south: 0, south_to_north: 0 },
     alerts: [], quality: { score: 0, blur: 0, brightness: 0 },
   },
@@ -98,8 +97,9 @@ const App = () => {
 
     const fetchDensity = async () => {
       try {
-        const res = await axios.get(`${API_BASE}/api/density/history`);
-        if (!cancelled) setDensityHistory(res.data);
+        const res = await fetch(`${API_BASE}/api/density/history`);
+        if (!res.ok) throw new Error(`History request failed: ${res.status}`);
+        if (!cancelled) setDensityHistory(await res.json());
       } catch { /* silent */ }
       finally {
         if (!cancelled) timeoutId = setTimeout(fetchDensity, 5000);
@@ -181,6 +181,7 @@ const App = () => {
           {risk?.trained_on_real_data && (
             <div className="meta-chip chip-ml"><Zap size={13} />ML: Real Data</div>
           )}
+          {stats.mode === 'demo' && <div className="meta-chip chip-demo">Safe Demo</div>}
           <div className={`meta-chip ${isConnected ? 'chip-online' : 'chip-offline'}`}>
             {isConnected ? <Wifi size={13} /> : <WifiOff size={13} />}
             {isConnected ? 'Live' : 'Reconnecting…'}
@@ -230,7 +231,7 @@ const App = () => {
             <img src={`${API_BASE}/video_feed`} alt="Live MJPEG stream" />
             <div className="feed-badge">
               <span className="pulse-dot" />
-              CAMERA 04 · MG ROAD
+              {stats.mode === 'demo' ? 'SYNTHETIC CORRIDOR · SAFE DEMO' : 'CAMERA 04 · MG ROAD'}
             </div>
           </div>
         </section>
@@ -311,8 +312,8 @@ const App = () => {
               </div>
               <div>
                 <span>ML Model</span>
-                <strong className={risk?.trained_on_real_data ? 'ok' : 'warn'}>
-                  {risk?.trained_on_real_data ? 'Real Data' : 'Baseline'}
+                <strong className={risk?.trained_on_real_data || stats.mode === 'demo' ? 'ok' : 'warn'}>
+                  {stats.mode === 'demo' ? 'Demo Baseline' : risk?.trained_on_real_data ? 'Real Data' : 'Baseline'}
                 </strong>
               </div>
             </div>
@@ -345,8 +346,8 @@ const App = () => {
             <Line data={densityChartData} options={densityOpts} />
           </div>
           <div className="chart-footer">
-            <span>DB logged every 3 s · polled every 5 s</span>
-            <span>Source: Vision Engine</span>
+            <span>{stats.mode === 'demo' ? 'Replay-safe deterministic history' : 'DB logged every 3 s · polled every 5 s'}</span>
+            <span>Source: {stats.mode === 'demo' ? 'Safe Demo Engine' : 'Vision Engine'}</span>
           </div>
         </section>
 

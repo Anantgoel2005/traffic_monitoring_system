@@ -1,0 +1,24 @@
+services:
+  backend:
+    build: ./backend
+    environment:
+      TRAFFIC_DEMO_MODE: "true"
+      TRAFFIC_DATABASE_URL: sqlite:////tmp/traffic_system.db
+      CORS_ORIGINS: http://localhost:3030
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3030:80"
+    restart: unless-stopped

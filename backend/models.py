@@ -1,10 +1,15 @@
 from sqlalchemy import create_engine, Column, Integer, String, Float, DateTime, Boolean
 from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy.pool import StaticPool
 from datetime import datetime, timezone
+import os
 
-DATABASE_URL = "sqlite:///./traffic_system.db"
+DATABASE_URL = os.getenv("TRAFFIC_DATABASE_URL", "sqlite:///./traffic_system.db")
 
-engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+engine_options = {"connect_args": {"check_same_thread": False}}
+if DATABASE_URL == "sqlite://":
+    engine_options["poolclass"] = StaticPool
+engine = create_engine(DATABASE_URL, **engine_options)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()

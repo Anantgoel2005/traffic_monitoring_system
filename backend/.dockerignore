@@ -1,0 +1,9 @@
+venv
+.venv
+__pycache__
+tests
+*.db
+*.mp4
+*.mkv
+*.avi
+*.pt

@@ -1,5 +1,7 @@
 # How It Works: Traffic Intelligence Dashboard
 
+> **Scope note:** Violation and accident outputs are experimental image-coordinate heuristics for demonstrating an analytics pipeline. They are not calibrated measurements, legal determinations, or emergency alerts. The safe demo uses synthetic telemetry; full vision mode requires authorized local footage.
+
 This document explains the internal architecture, data flow, and logic of the Traffic Monitoring System. It is intended for developers, evaluators, or anyone who wants to understand how the system processes raw video footage into real-time traffic intelligence.
 
 ---

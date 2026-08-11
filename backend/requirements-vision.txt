@@ -1,0 +1,7 @@
+-r requirements.txt
+
+opencv-python-headless
+ultralytics
+lap
+openai-clip
+# openai-clip enables YOLO-World open-vocabulary detection (auto rickshaw, tuk tuk, etc.)

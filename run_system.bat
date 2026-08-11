@@ -1,6 +1,7 @@
 @echo off
 setlocal
 set "ROOT=%~dp0"
+if not defined TRAFFIC_DEMO_MODE set "TRAFFIC_DEMO_MODE=true"
 
 echo ==========================================
 echo   STARTING TRAFFIC MONITORING SYSTEM
@@ -17,7 +18,7 @@ if not errorlevel 1 (
         echo [ERROR] Missing backend virtual environment python at .\venv\Scripts\python.exe
         goto :end
     )
-    start "Traffic AI Backend" cmd /k "set YOLO_AUTOINSTALL=False && set TRAFFIC_PROFILE=balanced && .\venv\Scripts\python -m uvicorn main:app --host 0.0.0.0 --port 8000"
+    start "Traffic AI Backend" cmd /k "set YOLO_AUTOINSTALL=False && set TRAFFIC_DEMO_MODE=%TRAFFIC_DEMO_MODE% && set TRAFFIC_PROFILE=balanced && .\venv\Scripts\python -m uvicorn main:app --host 127.0.0.1 --port 8000"
 )
 
 timeout /t 3 /nobreak > nul
@@ -41,6 +42,7 @@ echo ==========================================
 echo   SYSTEM INITIALIZED
 echo   Dashboard: http://localhost:3030
 echo   API: http://localhost:8000
+echo   Demo mode: %TRAFFIC_DEMO_MODE%
 echo ==========================================
 goto :end
 
