@@ -95,7 +95,7 @@ frame_lock = threading.Lock()
 latest_stats: dict = {
     "vehicle_count": 0, "violations": 0, "accidents": 0, "density": 0.0,
     "vehicle_breakdown": {"bike": 0, "auto": 0, "car": 0, "bus": 0, "truck": 0},
-    "tracking_enabled": TRACKING_ENABLED, "profile": PROFILE_NAME,
+    "tracking_enabled": TRACKING_ENABLED, "profile": PROFILE_NAME, "mode": "vision",
     "line_crossings": {"north_to_south": 0, "south_to_north": 0},
     "alerts": [],
     "quality": {"score": 0.0, "blur": 0.0, "brightness": 0.0},

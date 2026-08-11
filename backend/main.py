@@ -1,15 +1,21 @@
 import asyncio
+import os
 import threading
 import time
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI, Depends, WebSocket, WebSocketDisconnect
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from models import get_db, SessionLocal, Violation, TrafficLog, AccidentEvent
-import vision_engine
+DEMO_MODE = os.getenv("TRAFFIC_DEMO_MODE", "false").lower() in {"1", "true", "yes"}
+if DEMO_MODE:
+    import demo_engine as vision_engine
+else:
+    import vision_engine
 from ml_predictor import get_risk_assessment, retrain_predictor
 
 
@@ -43,6 +49,7 @@ class _WSManager:
 
 
 ws_manager = _WSManager()
+retrain_stop = threading.Event()
 
 
 # ---------------------------------------------------------------------------
@@ -51,8 +58,7 @@ ws_manager = _WSManager()
 
 def _retrain_loop():
     """Daemon thread: retrain the ML model on real DB data every 30 minutes."""
-    while True:
-        time.sleep(1800)
+    while not retrain_stop.wait(1800):
         db = SessionLocal()
         try:
             retrain_predictor(db)
@@ -74,21 +80,23 @@ async def lifespan(app: FastAPI):
     worker.start()
     app.state.vision_worker = worker
 
-    # 2. Initial ML retraining on real DB data.
-    db = SessionLocal()
-    try:
-        retrain_predictor(db)
-    finally:
-        db.close()
-
-    # 3. Background ML retraining thread (every 30 min).
-    retrain_thread = threading.Thread(target=_retrain_loop, daemon=True, name="MLRetrain")
-    retrain_thread.start()
+    # Real vision mode can learn from accumulated observations. Demo mode must
+    # remain independent of local database state.
+    if not DEMO_MODE:
+        db = SessionLocal()
+        try:
+            retrain_predictor(db)
+        finally:
+            db.close()
+        retrain_stop.clear()
+        retrain_thread = threading.Thread(target=_retrain_loop, daemon=True, name="MLRetrain")
+        retrain_thread.start()
 
     yield
 
     # Shutdown
     vision_engine.stop_engine()
+    retrain_stop.set()
     worker.join(timeout=3.0)
 
 
@@ -96,15 +104,31 @@ async def lifespan(app: FastAPI):
 # FastAPI app
 # ---------------------------------------------------------------------------
 
-app = FastAPI(title="Traffic AI API", lifespan=lifespan)
+app = FastAPI(title="Traffic Intelligence API", version="0.2.0", lifespan=lifespan)
+
+cors_origins = [origin.strip() for origin in os.getenv(
+    "CORS_ORIGINS", "http://localhost:3030"
+).split(",") if origin.strip()]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=cors_origins,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+def _risk_for_stats(stats: dict) -> dict:
+    if DEMO_MODE:
+        return {
+            "score": 62.0,
+            "level": "Medium",
+            "trained_on_real_data": False,
+            "factors": {"density": stats["density"], "violation_rate": 0.1, "source": "demo"},
+        }
+    violation_rate = 0.2 if stats["vehicle_count"] > 10 else 0.0
+    return get_risk_assessment(stats["density"], violation_rate)
 
 
 # ---------------------------------------------------------------------------
@@ -125,10 +149,17 @@ def _video_gen():
 
 @app.get("/video_feed")
 def video_feed():
+    if DEMO_MODE:
+        return Response(vision_engine.get_demo_svg(), media_type="image/svg+xml")
     return StreamingResponse(
         _video_gen(),
         media_type="multipart/x-mixed-replace; boundary=frame",
     )
+
+
+@app.get("/health")
+def health():
+    return {"status": "healthy", "mode": "demo" if DEMO_MODE else "vision"}
 
 
 # ---------------------------------------------------------------------------
@@ -143,8 +174,7 @@ async def websocket_stats(websocket: WebSocket):
     try:
         while True:
             stats = vision_engine.get_latest_stats()
-            violation_rate = 0.2 if stats["vehicle_count"] > 10 else 0.0
-            risk = get_risk_assessment(stats["density"], violation_rate)
+            risk = _risk_for_stats(stats)
             class_hist = vision_engine.get_class_history()
 
             payload = {
@@ -176,9 +206,7 @@ async def websocket_stats(websocket: WebSocket):
 @app.get("/api/stats/live")
 def get_live_stats():
     stats = vision_engine.get_latest_stats()
-    violation_rate = 0.2 if stats["vehicle_count"] > 10 else 0.0
-    risk = get_risk_assessment(stats["density"], violation_rate)
-    return {"stats": stats, "risk": risk}
+    return {"stats": stats, "risk": _risk_for_stats(stats)}
 
 
 @app.get("/api/classes/history")
@@ -193,6 +221,13 @@ def get_recent_violations(db: Session = Depends(get_db)):
 
 @app.get("/api/density/history")
 def get_density_history(db: Session = Depends(get_db)):
+    if DEMO_MODE:
+        now = datetime.now(timezone.utc)
+        values = [0.34, 0.41, 0.48, 0.57, 0.65, 0.72, 0.68, 0.74, 0.7, 0.64]
+        return [
+            {"id": index + 1, "timestamp": now - timedelta(seconds=(len(values) - index) * 5), "lane_id": 0, "vehicle_count": round(value * 25), "congestion_level": value}
+            for index, value in enumerate(values)
+        ]
     logs = db.query(TrafficLog).order_by(TrafficLog.id.desc()).limit(20).all()
     return list(reversed(logs))
 

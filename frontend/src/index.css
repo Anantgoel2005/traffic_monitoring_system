@@ -109,6 +109,7 @@ body {
 .chip-online  { color: #6ee7b7; border-color: rgba(110, 231, 183, 0.3); }
 .chip-offline { color: #fca5a5; border-color: rgba(252, 165, 165, 0.3); }
 .chip-ml      { color: #86efac; border-color: rgba(134, 239, 172, 0.3); }
+.chip-demo    { color: #c4b5fd; border-color: rgba(196, 181, 253, 0.3); }
 
 /* ------------------------------------------------------------------ */
 /* KPI row                                                              */
@@ -166,6 +167,9 @@ body {
     "classchart   side";
   gap: 1rem;
 }
+
+.content-grid > *, .card, .topbar-meta { min-width: 0; }
+.chart-container canvas { max-width: 100%; }
 
 .video-panel        { grid-area: video; }
 .density-chart-panel { grid-area: densitychart; }
